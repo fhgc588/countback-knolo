@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Countback · Reading a rounded report</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#172e28;--green:#107e58;--paper:#f5f4ed;--muted:#52635d;--ring:#bfcac0;--red:#b13126;--orange:#ec5a3d}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{width:min(930px,93%);margin:0 auto 30px}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{padding:18px 0;border-bottom:1px solid var(--ring)}
+.brand{font-size:21px;font-weight:780;letter-spacing:-.8px}
+.logo{display:inline-block;vertical-align:-2px;margin-right:8px;width:23px;height:20px;background:repeating-linear-gradient(90deg,currentColor 0 4px,transparent 4px 6px);transform:skew(-12deg)}
+.tag,small,footer,button{font:600 12px/1.5 ui-monospace,monospace}
+.tag,small{color:var(--muted);letter-spacing:.07em;text-transform:uppercase}
+h1{font:normal clamp(38px,5.5vw,63px)/1.07 Georgia,serif;letter-spacing:-.047em;margin:28px 0 10px}
+h1 em{color:var(--green)}
+p{margin:0 0 1em;color:var(--muted)}
+.controls{display:flex;gap:14px;align-items:end;flex-wrap:wrap;margin:23px 0 18px}
+label{font-weight:600;font-size:13px;flex:1}
+input,select{appearance:auto;width:100%;display:block;background:#fffefa;border:1px solid #aebfb4;border-radius:6px;padding:8px;font:inherit;font-weight:500;min-height:41px;margin-top:5px;color:var(--ink)}
+button{cursor:pointer;background:var(--ink);color:#fff;border:0;border-radius:6px;padding:11px 16px;min-height:41px}
+button:hover{background:#166a53}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid #e79547;outline-offset:3px}
+.card{background:#fffefa;padding:23px;border:1px solid var(--ring);border-radius:11px}
+.dark{color:#fff;background:#153b32;display:flex;align-items:center;gap:24px;justify-content:space-between;border:none}
+.dark strong{color:#c1f5ce;white-space:nowrap;font-size:clamp(35px,6vw,57px);font-weight:450;letter-spacing:-.05em;line-height:1.15}
+.dark small{color:#c5dcd5}
+.dark span{font-size:16px;display:block;margin-top:4px}
+.twins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
+h2{font-size:22px;letter-spacing:-.03em;margin:4px 0 10px}
+.dots{display:grid;grid-template-columns:repeat(25,minmax(0,1fr));gap:3px;align-content:start;margin:14px 0;min-height:90px}
+.dots b{background:#279568;aspect-ratio:1;border-radius:2px}
+.dots .miss{border-radius:50%;background:var(--orange);outline:2px solid var(--red);outline-offset:1px}
+figure{margin:0}
+figcaption{font-size:13px;color:var(--muted)}
+.risk{color:var(--red)}
+.note{margin:20px 2px;font-size:15px}
+footer{padding-top:16px;border-top:1px solid var(--ring);font-weight:500;color:var(--muted);flex-wrap:wrap}
+a{color:inherit;text-underline-offset:3px}
+[hidden]{display:none}
+@media(max-width:640px){
+ .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
+ .card{padding:15px}.twins{grid-template-columns:1fr;gap:9px;margin:9px 0}
+ .dark{gap:12px}.dark span{font-size:14px}.dark strong{font-size:36px}
+ .dots{gap:3px;min-height:0;max-width:320px}
+ header{padding:12px 0}.tag{font-size:10px}
+ h1{margin-top:20px}p{font-size:15px} h2{font-size:19px}
+}
+</style>
+<main>
+<header><div class="brand"><i class="logo"></i>Countback</div><div class="tag">Knolo / Report audit</div></header>
+<h1>Can <em id="pct">100%</em> hide a failure?</h1>
+<p>One rounded dashboard. Compare the cleanest and the worst run it could describe.</p>
+<div class="controls">
+<label>Checks in the run<input id="total" type="number" min="1" max="2000" step="1" value="201"></label>
+<label>Display precision<select id="precision"><option value="0">0 decimals</option><option value="1">1 decimal</option><option value="2">2 decimals</option></select></label>
+<label>Rounding<select id="rounding"><option value="half-up">Half up</option><option value="half-even">Half even</option><option value="either">Either rule</option></select></label>
+<button type="button" id="flip">Try 200 checks</button>
+</div>
+<section aria-live="polite">
+<div class="card dark"><div><small id="badge">Displayed shares</small><span id="summary"></span></div><div><small>Possible failures</small><br><strong id="range"></strong></div></div>
+<div class="twins" id="runs">
+<figure class="card"><small>Fewest failures</small><h2 id="low"></h2><div class="dots" id="dotsA" aria-hidden="true"></div><figcaption id="captionA"></figcaption></figure>
+<figure class="card"><small>Most failures</small><h2 id="high"></h2><div class="dots" id="dotsB" aria-hidden="true"></div><figcaption id="captionB"></figcaption></figure>
+</div>
+<div class="note" id="result"></div>
+</section>
+<footer><span>Each square passes. Each red circle fails.</span><span><a href="README.md">Method</a> · <a href="verification.json">Receipt check</a> · <a href="citation.json">Citation</a></span></footer>
+</main>
+<script src="countback.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+function describe(w,heading,grid,cap) {
+  const [yes,no]=w.counts.map(Number);
+  $(heading).textContent=yes+' passed / '+no+' failed';
+  $(heading).className=no?'risk':'';
+  const frag=document.createDocumentFragment();
+  for(let i=0;i<yes+no;i++){
+    const dot=document.createElement('b');
+    if(i>=yes)dot.className='miss';
+    frag.append(dot);
+  }
+  $(grid).replaceChildren(frag);
+  const decimal=x=>(x*100/(yes+no)).toFixed(5).replace(/\.?0+$/,'');
+  $(cap).textContent=yes+' / '+(yes+no)+' = '+decimal(yes)+'% passed · '+w.mode;
+}
+function render(){
+  const n=$('total').valueAsNumber, p=Number($('precision').value);
+  const labels=[(100).toFixed(p),(0).toFixed(p)];
+  $('pct').textContent=labels[0]+'%';
+  $('summary').textContent=labels[0]+'% passed / '+labels[1]+'% failed';
+  $('flip').textContent=n===201?'Try 200 checks':'Try 201 checks';
+  const valid=Number.isInteger(n)&&n>=1&&n<=2000;
+  $('runs').hidden=!valid;
+  if(!valid){$('range').textContent='—';$('result').textContent='Choose a whole number between 1 and 2,000.';return;}
+  const {min,max}=Countback.solve({total:String(n),labels,focus:[1],rule:$('rounding').value});
+  $('range').textContent=max.focus==='0'?'0':'0 – '+max.focus;
+  describe(min,'low','dotsA','captionA');
+  describe(max,'high','dotsB','captionB');
+  $('result').textContent=max.focus==='0'
+    ? 'All checks must have passed under these assumptions. Try 201 checks at zero decimals, then compare 200 with different tie rules.'
+    : 'Both runs produce exactly the same displayed shares. Ask for the raw failure count before reporting a clean run.';
+}
+for(const id of ['total','precision','rounding'])$(id).addEventListener('input',render);
+$('flip').onclick=()=>{$('total').value=$('total').valueAsNumber===201?200:201;$('precision').value='0';render()};
+render();
+</script>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "countback-knolo",
+  "version": "1.0.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "Reconstruct possible counts behind rounded test reports using a pinned Knolo V5 playbook.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "test": "node --test oracle.test.mjs && node replay.mjs",
+    "demo": "node explain.mjs",
+    "verify": "knolo receipt verify receipt.json --pack countback.v5",
+    "cite": "knolo receipt cite receipt.json --pack countback.v5"
+  },
+  "dependencies": {
+    "@knolo/box": "0.1.2",
+    "@knolo/cli": "6.2.11",
+    "@knolo/mcp": "0.2.4"
+  }
+}
